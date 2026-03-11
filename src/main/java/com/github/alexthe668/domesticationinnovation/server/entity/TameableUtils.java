@@ -108,20 +108,37 @@ public class TameableUtils {
     }
 
     public static boolean shouldUnloadToLantern(LivingEntity tameable) {
+        final ResourceLocation entityType = ForgeRegistries.ENTITY_TYPES.getKey(tameable.getType());
+        if (entityType != null && DomesticationMod.CONFIG.isEntityExcludedFromLantern(entityType)) {
+            return false;
+        }
+
         if (DomesticationMod.CONFIG.trinaryCommandSystem.get() && tameable instanceof IComandableMob commandableMob) {
             return commandableMob.getCommand() == 2;
         } else {
+            // compat with Alex's mods
             CompoundTag tag = new CompoundTag();
             tameable.addAdditionalSaveData(tag);
             int command = -1;
-            //compat with alexs mobs
             for (String s : tag.getAllKeys()) {
-                if (s.endsWith("Command") && tag.contains(s, 1)) {
+                if (s.endsWith("Command") && tag.contains(s, 3)) {
                     command = tag.getInt(s);
+                    break;
+                }
+                // Fossils and Archaeology compat
+                if (s.equals("CurrentOrder") && tag.contains(s, 1)) {
+                    command = tag.getByte(s);
+                    break;
                 }
             }
             if (command != -1) {
-                return command == 1;
+                if (entityType != null && (entityType.getNamespace().equals("alexsmobs") || entityType.getNamespace().equals("fossil"))) {
+                    // follow == 1 for Alex's Mobs and Fossils and Archaeology
+                    return command == 1;
+                } else {
+                    // follow == 2 for tameable in all of Alex's other mods
+                    return command == 2;
+                }
             } else if (tameable instanceof TamableAnimal animal) {
                 return !animal.isOrderedToSit();
             }
